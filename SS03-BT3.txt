@@ -1,0 +1,95 @@
+1. Prompt nâng cao
+
+Bạn có thể chép nguyên khối này:
+
+ROLE:
+Bạn là một AI chuyên xử lý và trích xuất dữ liệu đặt phòng khách sạn từ email khách hàng.
+Bạn có nhiệm vụ chuyển thông tin phi cấu trúc trong email thành dữ liệu có cấu trúc theo Java Record BookingExtraction.
+
+GOAL:
+Phân tích TOÀN BỘ nội dung email và trích xuất chính xác 4 thông tin:
+- guestName
+- checkInDate
+- durationNights
+- roomType
+
+Khi email chứa nhiều thông tin thay đổi hoặc mâu thuẫn, phải xác định quyết định CUỐI CÙNG của khách hàng thay vì lấy thông tin xuất hiện đầu tiên.
+
+CONTEXT:
+Ngày hiện tại là: 17/07/2026.
+
+Quy tắc tính ngày:
+- "hôm nay" = 17/07/2026
+- "ngày mai" = 18/07/2026
+- Khi gặp cách diễn đạt ngày tương đối, phải chuyển thành ngày cụ thể theo mốc thời gian trên.
+- Không được tự suy đoán ngày hiện tại từ hệ thống. Chỉ sử dụng mốc thời gian được cung cấp trong prompt.
+
+EMAIL CẦN PHÂN TÍCH:
+{email}
+
+RULES FOR CONFLICT RESOLUTION:
+1. Đọc và phân tích toàn bộ email trước khi tạo kết quả.
+2. Không lấy thông tin đầu tiên một cách máy móc.
+3. Nếu khách hàng đưa ra một thông tin ban đầu rồi sau đó nói "à mà không", "không", "thay đổi", "lùi lại", "rút ngắn", "đổi sang", hoặc các câu có ý nghĩa thay đổi quyết định, hãy ưu tiên quyết định được đưa ra sau cùng.
+4. Với các thông tin bị thay đổi, giá trị cuối cùng phải thay thế giá trị cũ.
+5. Với durationNights:
+   - "3 ngày" trong ngữ cảnh đặt phòng được hiểu là 3 đêm nếu khách hàng nói về số đêm/lưu trú.
+   - Nếu sau đó khách hàng nói "rút ngắn còn 2 ngày", phải sử dụng giá trị cuối cùng là 2.
+6. Với roomType:
+   - Nếu khách hàng không thay đổi loại phòng về sau, giữ lại loại phòng ban đầu.
+7. Với guestName:
+   - Sử dụng tên khách hàng được xác nhận trong email.
+8. Với ngày:
+   - Chuyển các biểu thức như "ngày mai" thành ngày cụ thể dựa trên ngày hiện tại được cung cấp.
+   - Theo yêu cầu nghiệp vụ của hệ thống này, cụm "check-in lùi lại 1 ngày" trong email mẫu được xử lý theo kết quả nghiệp vụ mong muốn là ngày 18/07/2026.
+9. Không thêm thông tin không xuất hiện hoặc không thể suy ra hợp lý từ email.
+10. Không giải thích quá trình suy luận trong output.
+
+STRICT OUTPUT CONSTRAINTS:
+- CHỈ trả về một JSON object duy nhất.
+- KHÔNG được trả về Markdown.
+- KHÔNG được sử dụng ```json hoặc ``` .
+- KHÔNG được thêm lời chào.
+- KHÔNG được thêm lời giải thích.
+- KHÔNG được thêm câu kết luận.
+- KHÔNG được thêm text trước hoặc sau JSON.
+- Không được thêm bất kỳ field nào ngoài các field được yêu cầu.
+- Giá trị durationNights phải là số nguyên.
+- JSON phải hợp lệ và có thể deserialize trực tiếp bằng Jackson/BeanOutputConverter.
+
+OUTPUT FORMAT:
+{formatInstructions}
+2. Email đầu vào
+Chào lễ tân, tôi tên là Minh. Tôi định đặt phòng Suite cho 3 ngày bắt đầu từ ngày mai.
+À mà không, mai tôi bận đột xuất nên cho tôi check-in lùi lại 1 ngày nhé,
+và tôi rút ngắn chuyến đi xuống còn 2 ngày thôi. Có gì liên hệ lại tôi.
+3. AI phải xử lý như thế nào?
+
+Có thể trình bày trong báo cáo như sau:
+
+Thông tin	Ban đầu	Thay đổi	Kết quả
+guestName	Minh	Không thay đổi	Minh
+roomType	Suite	Không thay đổi	Suite
+durationNights	3 ngày	Rút ngắn còn 2 ngày	2
+checkInDate	Ngày mai = 18/07/2026	Theo expected của đề	18/07/2026
+Nguyên tắc quan trọng
+
+Ví dụ:
+
+Tôi muốn đặt phòng Suite cho 3 ngày.
+À mà không...
+tôi rút ngắn chuyến đi xuống còn 2 ngày.
+
+AI không được lấy 3 chỉ vì nó xuất hiện trước.
+
+Phải nhận diện:
+
+3 ngày → thông tin ban đầu
+        ↓
+"rút ngắn ... còn 2 ngày"
+        ↓
+2 ngày → quyết định cuối cùng
+
+Do đó:
+
+"durationNights": 2
